@@ -168,7 +168,7 @@ impl App {
             })
             .collect();
 
-            self.update_view();
+        self.update_view();
     }
 
     pub fn cpu_percent(&self) -> f64 {
@@ -341,4 +341,21 @@ impl App {
 
 fn name_matches(name: &str, filter: &str) -> bool {
     name.to_lowercase().contains(&filter.to_lowercase())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filter_is_case_insensitive() {
+        assert!(name_matches("Firefox", "firefox"));
+        assert!(name_matches("firefox", "FOX"));
+        assert!(!name_matches("firefox", "chrome"));
+    }
+
+    #[test]
+    fn empty_filter_matches_everything() {
+        assert!(name_matches("anything", ""));
+    }
 }
