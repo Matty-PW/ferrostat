@@ -155,8 +155,6 @@ impl App {
             self.net_transmit.push((transmit as f64 / secs) as u64);
         }
 
-        let selected = self.selected_pid();
-
         self.processes = self
             .sys
             .processes()
@@ -170,9 +168,7 @@ impl App {
             })
             .collect();
 
-        // highest cpu first
-        self.sort_processes();
-        self.restore_selection(selected);
+            self.update_view();
     }
 
     pub fn cpu_percent(&self) -> f64 {
