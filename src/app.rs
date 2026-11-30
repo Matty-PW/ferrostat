@@ -11,8 +11,8 @@ use ratatui::{
 };
 
 use sysinfo::{
-    CpuRefreshKind, MINIMUM_CPU_UPDATE_INTERVAL, MemoryRefreshKind, Networks, ProcessRefreshKind,
-    ProcessesToUpdate, RefreshKind, System,
+    CpuRefreshKind, MINIMUM_CPU_UPDATE_INTERVAL, MemoryRefreshKind, Networks, Pid,
+    ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System,
 };
 
 use crate::history::History;
@@ -21,12 +21,14 @@ use crate::ui;
 // how often to refresh metrics
 const TICK_RATE: Duration = Duration::from_millis(1000);
 const HISTORY_LEN: usize = 200;
+const STATUS_DURATION: Duration = Duration::from_secs(3);
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(PartialEq)]
 pub enum Mode {
     Normal,
     Help,
     Filter,
+    ConfirmKill { pid: u32, name: String },
 }
 
 #[derive(Clone)]
@@ -74,6 +76,7 @@ pub struct App {
     pub mode: Mode,
     all_processes: Vec<ProcessInfo>,
     pub filter: String,
+    status: Option<(String, Instant)>,
 }
 
 impl App {
@@ -119,6 +122,7 @@ impl App {
             mode: Mode::Normal,
             all_processes: Vec::new(),
             filter: String::new(),
+            status: None,
         }
     }
 
@@ -155,7 +159,7 @@ impl App {
             self.net_transmit.push((transmit as f64 / secs) as u64);
         }
 
-        self.processes = self
+        self.all_processes = self
             .sys
             .processes()
             .values()
@@ -243,6 +247,7 @@ impl App {
             Mode::Normal => self.handle_normal_key(code),
             Mode::Help => self.handle_help_key(code),
             Mode::Filter => self.handle_filter_key(code),
+            Mode::ConfirmKill { .. } => self.handle_confirm_kill_key(code),
         }
     }
 
@@ -252,6 +257,7 @@ impl App {
                 self.filter.clear();
                 self.update_view();
             }
+            KeyCode::Char('x') | KeyCode::Delete => self.ask_to_kill(),
             KeyCode::Char('/') => self.mode = Mode::Filter,
             KeyCode::Char('q') | KeyCode::Esc => self.running = false,
             KeyCode::Char('?') => self.mode = Mode::Help,
@@ -336,6 +342,60 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    fn set_status(&mut self, message: String) {
+        self.status = Some((message, Instant::now()));
+    }
+
+    pub fn status_message(&self) -> Option<&str> {
+        self.status
+            .as_ref()
+            .filter(|(_, set_at)| set_at.elapsed() < STATUS_DURATION)
+            .map(|(message, _)| message.as_str())
+    }
+
+    fn ask_to_kill(&mut self) {
+        if let Some(p) = self
+            .table_state
+            .selected()
+            .and_then(|i| self.processes.get(i))
+        {
+            self.mode = Mode::ConfirmKill {
+                pid: p.pid,
+                name: p.name.clone(),
+            };
+        }
+    }
+
+    fn handle_confirm_kill_key(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Char('y') => {
+                // swap mode back to normal taking ownership of the old one
+                let old_mode = std::mem::replace(&mut self.mode, Mode::Normal);
+                if let Mode::ConfirmKill { pid, name } = old_mode {
+                    self.kill_process(pid, &name);
+                }
+            }
+            KeyCode::Char('n') | KeyCode::Esc => self.mode = Mode::Normal,
+            _ => {}
+        }
+    }
+
+    fn kill_process(&mut self, pid: u32, name: &str) {
+        let killed = self
+            .sys
+            .process(Pid::from_u32(pid))
+            .map(|p| p.kill())
+            .unwrap_or(false);
+
+        let message = if killed {
+            format!("Killed {name} (PID {pid})")
+        } else {
+            format!("Couldn't kill {name} (PID {pid}): it may have exited or need admin rights")
+        };
+
+        self.set_status(message);
     }
 }
 

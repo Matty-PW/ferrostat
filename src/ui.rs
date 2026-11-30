@@ -10,10 +10,11 @@ use crate::app::{App, Mode, SortBy};
 use crate::history::History;
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
-    let [top_area, mem_area, table_area] = Layout::vertical([
+    let [top_area, mem_area, table_area, status_area] = Layout::vertical([
         Constraint::Length(10),
         Constraint::Length(3),
         Constraint::Min(5),
+        Constraint::Min(1),
     ])
     .areas(frame.area());
 
@@ -39,8 +40,17 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
 
     draw_process_table(frame, table_area, app);
 
-    if app.mode == Mode::Help {
-        draw_help_popup(frame);
+    let status = match app.status_message() {
+        Some(message) => Line::from(message).style(Style::default().fg(Color::Yellow)),
+        None => Line::from(" ? help · / filter · s sort · x kill · q quit")
+            .style(Style::default().fg(Color::Gray)),
+    };
+    frame.render_widget(status, status_area);
+
+    match &app.mode {
+        Mode::Help => draw_help_popup(frame),
+        Mode::ConfirmKill { pid, name } => draw_kill_popup(frame, *pid, name),
+        Mode::Normal | Mode::Filter => {}
     }
 }
 
@@ -84,7 +94,7 @@ fn draw_process_table(frame: &mut Frame, area: Rect, app: &mut App) {
         Constraint::Length(10),
     ];
 
-    let title = match (app.mode, app.filter.is_empty()) {
+    let title = match (&app.mode, app.filter.is_empty()) {
         (Mode::Filter, _) => format!(" Filter: {}_ (Enter apply · Esc clear) ", app.filter),
         (_, false) => format!(
             " Processes matching \"{}\" · {} shown · Esc clears ",
@@ -111,6 +121,38 @@ fn draw_process_table(frame: &mut Frame, area: Rect, app: &mut App) {
         .highlight_symbol("> ");
 
     frame.render_stateful_widget(table, area, &mut app.table_state);
+}
+
+fn draw_kill_popup(frame: &mut Frame, pid: u32, name: &str) {
+    let area = centered_rect(50, 7, frame.area());
+    let bold = Style::default().add_modifier(Modifier::BOLD);
+
+    let text = vec![
+        Line::from(vec![
+            Span::raw("Kill "),
+            Span::styled(name, bold),
+            Span::raw(format!(" (PID {pid})? ")),
+        ])
+        .centered(),
+        Line::from(""),
+        Line::from(vec![
+            Span::styled("y", bold.fg(Color::Green)),
+            Span::raw(" yes    "),
+            Span::styled("n", bold.fg(Color::Red)),
+            Span::raw(" no"),
+        ])
+        .centered(),
+    ];
+
+    let popup = Paragraph::new(text).block(
+        Block::bordered()
+            .title(" Confirm ")
+            .border_style(Style::default().fg(Color::Red))
+            .padding(Padding::vertical(1)),
+    );
+
+    frame.render_widget(Clear, area);
+    frame.render_widget(popup, area);
 }
 
 fn format_bytes(bytes: u64) -> String {
