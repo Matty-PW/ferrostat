@@ -64,7 +64,7 @@ cargo run --release
 - [x] Network panels
 - [x] Help menu
 - [ ] Disk panels
-- [ ] Kill the selected process
+- [x] Kill the selected process
 - [x] Filter processes by name
 - [ ] Themes and a config file
 
