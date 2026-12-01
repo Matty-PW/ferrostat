@@ -14,7 +14,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         Constraint::Length(10),
         Constraint::Length(3),
         Constraint::Min(5),
-        Constraint::Min(1),
+        Constraint::Length(1),
     ])
     .areas(frame.area());
 
