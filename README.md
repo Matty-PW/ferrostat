@@ -17,9 +17,13 @@
 
 - **Live CPU and memory gauges**, updated every second
 - **CPU history graph** that scrolls with the newest data on the right
+- **Per core cpu stats** that show the load on each core
+- **Network graph** shows uploads and downloads
 - **Process table** showing PID, name, CPU usage and memory
 - **Sortable** by CPU, memory, PID or name
 - **Sticky selection**: the highlight follows a process as the list re-sorts
+- **Kill processes** through the processes table
+- **Filter processes by name**
 - **Cross-platform**: Linux, macOS and Windows, via [sysinfo](https://crates.io/crates/sysinfo)
 
 ## Installation
@@ -63,9 +67,9 @@ cargo run --release
 - [x] Per-core CPU view
 - [x] Network panels
 - [x] Help menu
-- [ ] Disk panels
 - [x] Kill the selected process
 - [x] Filter processes by name
+- [ ] Disk panels
 - [ ] Themes and a config file
 
 ## Built with
