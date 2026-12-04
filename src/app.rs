@@ -11,7 +11,7 @@ use ratatui::{
 };
 
 use sysinfo::{
-    CpuRefreshKind, MINIMUM_CPU_UPDATE_INTERVAL, MemoryRefreshKind, Networks, Pid,
+    CpuRefreshKind, Disks, MINIMUM_CPU_UPDATE_INTERVAL, MemoryRefreshKind, Networks, Pid,
     ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System,
 };
 
@@ -37,6 +37,12 @@ pub struct ProcessInfo {
     pub name: String,
     pub cpu: f32,
     pub memory: u64,
+}
+
+pub struct DiskInfo {
+    pub mount: String,
+    pub used: u64,
+    pub total: u64,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -77,6 +83,8 @@ pub struct App {
     all_processes: Vec<ProcessInfo>,
     pub filter: String,
     status: Option<(String, Instant)>,
+    disks: Disks,
+    pub disk_info: Vec<DiskInfo>,
 }
 
 impl App {
@@ -123,6 +131,8 @@ impl App {
             all_processes: Vec::new(),
             filter: String::new(),
             status: None,
+            disks: Disks::new_with_refreshed_list().expect("failed to read disks"),
+            disk_info: Vec::new(),
         }
     }
 
@@ -138,6 +148,7 @@ impl App {
         let now = Instant::now();
         self.net_elapsed = now.duration_since(self.last_net_refresh);
         self.last_net_refresh = now;
+        self.disks.refresh(true);
     }
 
     fn refresh(&mut self) {
@@ -158,6 +169,20 @@ impl App {
             self.net_receive.push((receive as f64 / secs) as u64);
             self.net_transmit.push((transmit as f64 / secs) as u64);
         }
+
+        self.disk_info = self
+            .disks
+            .iter()
+            .filter_map(|d| {
+                let mount = d.mount_point().to_string_lossy().into_owned();
+                let total = d.total_space();
+                should_show_disk(&mount, total).then(|| DiskInfo {
+                    used: total.saturating_sub(d.available_space()),
+                    total,
+                    mount,
+                })
+            })
+            .collect();
 
         self.all_processes = self
             .sys
@@ -397,6 +422,14 @@ impl App {
 
         self.set_status(message);
     }
+}
+
+fn should_show_disk(mount: &str, total: u64) -> bool {
+    const HIDDEN_PREFIXES: &[&str] = &["/System/Volumes/", "/snap/", "boot/"];
+    total > 0
+        && !HIDDEN_PREFIXES
+            .iter()
+            .any(|prefix| mount.starts_with(prefix))
 }
 
 fn name_matches(name: &str, filter: &str) -> bool {

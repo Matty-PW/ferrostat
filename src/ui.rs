@@ -10,13 +10,18 @@ use crate::app::{App, Mode, SortBy};
 use crate::history::History;
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
-    let [top_area, mem_area, table_area, status_area] = Layout::vertical([
+    let mid_height = (app.disk_info.len() as u16 + 2).clamp(3, 8);
+
+    let [top_area, mid_area, table_area, status_area] = Layout::vertical([
         Constraint::Length(10),
-        Constraint::Length(3),
+        Constraint::Length(mid_height),
         Constraint::Min(5),
         Constraint::Length(1),
     ])
     .areas(frame.area());
+
+    let [mem_area, disk_area] =
+        Layout::horizontal([Constraint::Fill(2), Constraint::Fill(1)]).areas(mid_area);
 
     let [cpu_area, net_area] =
         Layout::horizontal([Constraint::Fill(2), Constraint::Fill(1)]).areas(top_area);
@@ -37,6 +42,8 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             .label(format!("{mem:.1}%")),
         mem_area,
     );
+
+    draw_disk_panel(frame, disk_area, app);
 
     draw_process_table(frame, table_area, app);
 
@@ -158,11 +165,14 @@ fn draw_kill_popup(frame: &mut Frame, pid: u32, name: &str) {
 fn format_bytes(bytes: u64) -> String {
     const MIB: f64 = 1024.0 * 1024.0;
     const GIB: f64 = MIB * 1024.0;
+    const TIB: f64 = GIB * 1024.0;
     let b = bytes as f64;
-    if b >= GIB {
-        format!("{:.1} GIB", b / GIB)
+    if b >= TIB {
+        format!("{:.1} TiB", b / TIB)
+    } else if b >= GIB {
+        format!("{:.1} GiB", b / GIB)
     } else {
-        format!("{:.1} MIB", b / MIB)
+        format!("{:.1} MiB", b / MIB)
     }
 }
 
@@ -238,7 +248,7 @@ fn draw_cpu_panel(frame: &mut Frame, area: Rect, app: &App) {
             LineGauge::default()
                 .ratio((percent as f64 / 100.0).min(1.0))
                 .label(format!("C{:>3}{percent:>3}%", i + 1))
-                .filled_style(Style::default().fg(load_color(percent)))
+                .filled_style(Style::default().fg(load_colour(percent)))
                 .filled_symbol("━")
                 .unfilled_symbol("━")
                 .unfilled_style(Style::default().fg(Color::DarkGray)),
@@ -247,7 +257,7 @@ fn draw_cpu_panel(frame: &mut Frame, area: Rect, app: &App) {
     }
 }
 
-fn load_color(percent: u64) -> Color {
+fn load_colour(percent: u64) -> Color {
     match percent {
         0..50 => Color::Green,
         50..80 => Color::Yellow,
@@ -332,6 +342,35 @@ fn draw_help_popup(frame: &mut Frame) {
 
     frame.render_widget(Clear, area);
     frame.render_widget(popup, area);
+}
+
+fn draw_disk_panel(frame: &mut Frame, area: Rect, app: &App) {
+    let block = Block::bordered().title(" Disks ");
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+
+    let rows = Layout::vertical(vec![Constraint::Length(1); app.disk_info.len()]).split(inner);
+
+    for (disk, row) in app.disk_info.iter().zip(rows.iter()) {
+        let ratio = disk.used as f64 / disk.total as f64;
+        let percent = (ratio * 100.0) as u64;
+
+        frame.render_widget(
+            LineGauge::default()
+                .ratio(ratio.min(1.0))
+                .label(format!(
+                    "{:<10.10} {:>9} / {:<9}",
+                    disk.mount,
+                    format_bytes(disk.used),
+                    format_bytes(disk.total),
+                ))
+                .filled_style(Style::default().fg(load_colour(percent)))
+                .filled_symbol("━")
+                .unfilled_symbol("━")
+                .unfilled_style(Style::default().fg(Color::DarkGray)),
+            *row,
+        );
+    }
 }
 
 fn centered_rect(width: u16, height: u16, area: Rect) -> Rect {
