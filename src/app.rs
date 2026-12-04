@@ -451,4 +451,13 @@ mod tests {
     fn empty_filter_matches_everything() {
         assert!(name_matches("anything", ""));
     }
+
+    #[test]
+    fn hides_system_volumes() {
+        assert!(should_show_disk("/", 500));
+        assert!(should_show_disk("C:\\", 500));
+        assert!(should_show_disk("/Volumes/Backup", 500));
+        assert!(!should_show_disk("/System/Volumes/VM", 500));
+        assert!(!should_show_disk("/Volumes/Empty", 0));
+    }
 }

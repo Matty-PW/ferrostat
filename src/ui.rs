@@ -401,4 +401,11 @@ mod tests {
         let area = Rect::new(0, 0, 100, 50);
         assert_eq!(centered_rect(40, 10, area), Rect::new(30, 20, 40, 10));
     }
+
+    #[test]
+    fn formats_bytes() {
+        assert_eq!(format_bytes(512 * 1024 * 1024), "512.0 MiB");
+        assert_eq!(format_bytes(3 * 1024 * 1024 * 1024), "3.0 GiB");
+        assert_eq!(format_bytes(2 * 1024u64.pow(4)), "2.0 TiB");
+    }
 }
