@@ -300,6 +300,8 @@ const KEYBINDINGS: &[(&str, &str)] = &[
     ("s", "Cycle sort column"),
     ("?", "Toggle this help"),
     ("q / Esc", "Quit"),
+    ("/", "Filter processes by name"),
+    ("x / del", "Kill selected process"),
 ];
 
 fn draw_help_popup(frame: &mut Frame) {
