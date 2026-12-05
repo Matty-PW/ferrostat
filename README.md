@@ -20,6 +20,7 @@
 - **Per core cpu stats** that show the load on each core
 - **Network graph** shows uploads and downloads
 - **Process table** showing PID, name, CPU usage and memory
+- **Disk panel** showing available and total storage space
 - **Sortable** by CPU, memory, PID or name
 - **Sticky selection**: the highlight follows a process as the list re-sorts
 - **Kill processes** through the processes table
@@ -69,7 +70,7 @@ cargo run --release
 - [x] Help menu
 - [x] Kill the selected process
 - [x] Filter processes by name
-- [ ] Disk panels
+- [x] Disk panels
 - [ ] Themes and a config file
 
 ## Built with
